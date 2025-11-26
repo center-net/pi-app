@@ -2,29 +2,29 @@
 
 use Illuminate\Support\Facades\Route;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\DB;
+use App\Models\User;
 
 Route::get('/health', function () {
     return response()->json(['status' => 'ok']);
 });
 
 Route::post('/pi-login', function (Request $request) {
+    $piUser = $request->input('user.username');
+    $uid = $request->input('user.uid');
+    $accessToken = $request->input('accessToken');
 
-    // بيانات المستخدم من Pi Browser
-    $piUser = $request->user['username'];
-    $uid = $request->user['uid'];
-    $accessToken = $request->accessToken;
+    if (!$uid || !$piUser || !$accessToken) {
+        return response()->json(['message' => 'بيانات مفقودة من Pi Browser'], 422);
+    }
 
-    // تخزين أو تحديث المستخدم في قاعدة البيانات
-    DB::table('users')->updateOrInsert(
-        ['pi_uid' => $uid],
-        [
-            'username' => $piUser,
-            'access_token' => $accessToken,
-        ]
-    );
+    $user = User::query()->where('pi_uid', $uid)->first();
+    if (!$user) {
+        return response()->json(['message' => 'المستخدم غير مسجّل في النظام'], 404);
+    }
 
-    return response()->json([
-        "message" => "تم تسجيل دخول $piUser بنجاح!"
-    ]);
+    $user->username = $piUser;
+    $user->access_token = $accessToken;
+    $user->save();
+
+    return response()->json(['message' => "تم تسجيل دخول $piUser بنجاح!"], 200);
 });
